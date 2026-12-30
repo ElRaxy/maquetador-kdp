@@ -1,0 +1,8 @@
+{
+  "name": "maquetador-kdp",
+  "description": "Maqueta en el navegador el interior y la portada de un libro de colorear para KDP",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node --test" }
+}

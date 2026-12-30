@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Maquetador de libros de colorear para KDP</title>
+  <meta name="description" content="Convierte tus dibujos en el interior y la portada en PDF que pide Amazon KDP. Todo se procesa en tu navegador.">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="estilo.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header>
+    <h1>Maquetador de libros de colorear para KDP</h1>
+    <p>Tus imágenes no salen de este dispositivo: todo se procesa en el navegador.</p>
+    <button type="button" id="ejemplo">Probar con un libro de ejemplo</button>
+    <p id="sinServidor" hidden>Has abierto el fichero con doble clic y así el navegador no carga el programa. Sigue los dos pasos del README.</p>
+    <script>document.getElementById('sinServidor').hidden = location.protocol !== 'file:';</script>
+  </header>
+
+  <main>
+    <form id="libro" novalidate>
+      <fieldset>
+        <legend>Interior</legend>
+        <label>Dibujos (PNG o JPG, por orden de nombre)
+          <input type="file" name="dibujos" accept="image/png,image/jpeg" multiple>
+        </label>
+        <label class="casilla">
+          <input type="checkbox" name="blanco" checked>
+          Página en blanco detrás de cada dibujo
+        </label>
+      </fieldset>
+
+      <fieldset class="formato">
+        <legend>Formato</legend>
+        <label>Tamaño de corte
+          <select name="tamano"></select>
+        </label>
+        <label>Papel
+          <select name="papel"></select>
+        </label>
+        <label>Número de páginas
+          <input type="number" name="paginas" min="24" max="828" step="2" aria-describedby="ayudaPaginas">
+        </label>
+        <p id="ayudaPaginas">El número de páginas se rellena solo al elegir dibujos. Si pones más, se añaden páginas en blanco al final.</p>
+      </fieldset>
+
+      <fieldset>
+        <legend>Portada</legend>
+        <label>Imagen de portada (frontal)
+          <input type="file" name="portada" accept="image/png,image/jpeg">
+        </label>
+        <label>Imagen de contraportada (opcional)
+          <input type="file" name="contra" accept="image/png,image/jpeg">
+        </label>
+        <label>Color de fondo de lomo y contraportada
+          <input type="color" name="fondo" value="#ffffff">
+        </label>
+        <label>Color del texto del lomo
+          <input type="color" name="tinta" value="#222222">
+        </label>
+        <label>Título (para el lomo)
+          <input name="titulo">
+        </label>
+        <label>Autor (para el lomo)
+          <input name="autor">
+        </label>
+      </fieldset>
+
+      <div class="acciones">
+        <button name="accion" value="interior">Generar interior</button>
+        <button name="accion" value="portada">Generar portada</button>
+        <button name="accion" value="ambos">Generar los dos</button>
+      </div>
+    </form>
+
+    <section id="resultado" aria-live="polite">
+      <h2>Resultado</h2>
+      <p id="estado"></p>
+      <ul id="errores"></ul>
+      <ul id="avisos"></ul>
+      <table id="medidas" hidden>
+        <caption>Medidas calculadas</caption>
+        <tbody>
+          <tr><th scope="row">Qué elegir en KDP</th><td id="elegir"></td></tr>
+          <tr><th scope="row">Páginas</th><td id="total"></td></tr>
+          <tr><th scope="row">Margen interior</th><td id="margen"></td></tr>
+          <tr><th scope="row">Lomo</th><td id="lomo"></td></tr>
+          <tr><th scope="row">Portada completa</th><td id="cubierta"></td></tr>
+          <tr><th scope="row">Texto en el lomo</th><td id="textoLomo"></td></tr>
+          <tr><th scope="row">Resolución mínima de los dibujos</th><td id="ppp"></td></tr>
+        </tbody>
+      </table>
+      <a id="descargaInterior" href="#resultado" download="interior.pdf" hidden>Descargar interior (PDF)</a>
+      <a id="descargaPortada" href="#resultado" download="portada.pdf" hidden>Descargar portada (PDF)</a>
+      <figure hidden>
+        <img id="previaPortada" src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" alt="Previsualización de la portada con guías">
+        <figcaption>Portada. El rojo indica el corte, el azul los pliegues del lomo, la línea verde discontinua la zona segura de texto y el naranja el espacio para el código de barras. Las guías no se imprimen.</figcaption>
+      </figure>
+      <figure hidden>
+        <img id="previaInterior" src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" alt="Previsualización de las páginas 1 y 2 con guías">
+        <figcaption>Páginas 1 y 2. El rojo indica el corte y la línea verde discontinua la caja segura. Las guías no se imprimen.</figcaption>
+      </figure>
+    </section>
+  </main>
+
+  <footer>
+    <p>Medidas de la ayuda oficial de KDP (consultada el 22-12-2026). Revisa siempre el previsualizador de KDP antes de publicar. Proyecto independiente, sin relación con Amazon.</p>
+    <p><a href="https://github.com/ElRaxy/maquetador-kdp">Código en GitHub</a></p>
+  </footer>
+</body>
+</html>

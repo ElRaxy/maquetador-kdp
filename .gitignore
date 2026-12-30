@@ -1,0 +1,6 @@
+*.result.json
+*.codex-result.json
+*.tests.log
+*.review.json
+*.review-opencode.json
+node_modules/
