@@ -4,7 +4,7 @@
 
 A web page that turns your drawings into the two PDFs Amazon KDP asks for when you publish a paperback coloring book: the interior and the full cover, with the spine already worked out. Everything runs in your browser and your images never leave your computer. The interface is in Spanish.
 
-![Result with the sample book: measurements, links to both PDFs and the cover with its guides](docs/resultado.png)
+![Demo: pick the sample book, get both PDFs and check the cover with its guides](docs/demo.webp)
 
 ## What it does
 

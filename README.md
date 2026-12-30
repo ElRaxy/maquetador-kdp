@@ -4,7 +4,7 @@
 
 Página web que convierte tus dibujos en los dos PDF que pide Amazon KDP para publicar un libro de colorear en papel: el interior y la portada completa, con el lomo ya calculado. Todo ocurre en tu navegador y las imágenes no salen de tu ordenador.
 
-![Resultado con el libro de ejemplo: medidas, enlaces a los dos PDF y portada con sus guías](docs/resultado.png)
+![Demo: se elige el libro de ejemplo, salen los dos PDF y se ve la portada con sus guías](docs/demo.webp)
 
 ## Qué hace
 
