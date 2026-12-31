@@ -1,3 +1,5 @@
+import { T } from './textos.js';
+
 export const SANGRADO = 0.125;
 // KDP pide 0,25 in en un interior sin sangrado. Se deja algo más porque la guillotina se mueve hasta 0,125 in.
 export const MARGEN_EXTERIOR = 0.375;
@@ -7,10 +9,10 @@ export const PAGINAS_TEXTO_LOMO = 80;
 export const PPP_MINIMO = 300;
 
 export const PAPELES = [
-  { id: 'blanco', nombre: 'Blanco, tinta negra', grosor: 0.002252 },
-  { id: 'crema', nombre: 'Crema, tinta negra', grosor: 0.0025 },
-  { id: 'color-estandar', nombre: 'Blanco, color estándar', grosor: 0.002252 },
-  { id: 'color-premium', nombre: 'Blanco, color prémium', grosor: 0.002347 },
+  { id: 'blanco', grosor: 0.002252 },
+  { id: 'crema', grosor: 0.0025 },
+  { id: 'color-estandar', grosor: 0.002252 },
+  { id: 'color-premium', grosor: 0.002347 },
 ];
 
 const tablaTamanos = [
@@ -32,13 +34,9 @@ const tablaTamanos = [
   [8.27, 11.69, 780, 730, 590, null],
 ];
 
-const decimal = (numero) => String(numero).replace('.', ',');
-const centimetros = (pulgadas) => Math.round(pulgadas * 2.54 * 100) / 100;
-
 export const TAMANOS = tablaTamanos.map(
   ([ancho, alto, maxBlanco = 828, maxCrema = 776, maxPremium = maxBlanco, maxEstandar = 600]) => ({
     id: `${ancho}x${alto}`,
-    nombre: `${decimal(ancho)} × ${decimal(alto)} in (${decimal(centimetros(ancho))} × ${decimal(centimetros(alto))} cm)`,
     ancho,
     alto,
     paginas: {
@@ -52,13 +50,13 @@ export const TAMANOS = tablaTamanos.map(
 
 export function buscarTamano(id) {
   const tamano = TAMANOS.find((entrada) => entrada.id === id);
-  if (!tamano) throw new Error(`Tamaño desconocido: ${id}`);
+  if (!tamano) throw new Error(T.tamanoDesconocido(id));
   return tamano;
 }
 
 export function buscarPapel(id) {
   const papel = PAPELES.find((entrada) => entrada.id === id);
-  if (!papel) throw new Error(`Papel desconocido: ${id}`);
+  if (!papel) throw new Error(T.papelDesconocido(id));
   return papel;
 }
 
@@ -72,7 +70,7 @@ export function grosorLomo(paginas, papelId) {
 
 export function margenInterior(paginas) {
   if (!(paginas >= 24 && paginas <= 828)) {
-    throw new Error(`El margen interior requiere entre 24 y 828 páginas. Recibidas ${paginas}.`);
+    throw new Error(T.margenFuera(paginas));
   }
   if (paginas <= 150) return MARGEN_EXTERIOR;
   if (paginas <= 300) return 0.5;
@@ -117,24 +115,37 @@ export function cubrirCara(cara, pxAncho, pxAlto) {
   };
 }
 
-export function planPaginas(numImagenes, conBlanco, objetivo = null) {
-  if (numImagenes < 1) {
-    throw new Error(`Se necesita al menos una imagen. Recibidas ${numImagenes}.`);
+// El trozo centrado de una imagen que llena un hueco. Safari no dibuja nada si se sale de la imagen, ni por 1e-13.
+export function recortar({ width, height }, ancho, alto) {
+  const escala = Math.max(ancho / width, alto / height);
+  const w = Math.min(width, ancho / escala);
+  const h = Math.min(height, alto / escala);
+  return [(width - w) / 2, (height - h) / 2, w, h];
+}
+
+// Los pasatiempos van detrás de los dibujos y seguidos: se hacen a lápiz y no traspasan la hoja.
+export function planPaginas(numImagenes, conBlanco, objetivo = null, numPasatiempos = 0) {
+  if (numImagenes + numPasatiempos < 1) {
+    throw new Error(T.nadaElegido);
   }
   if (objetivo !== null && (!Number.isInteger(objetivo) || objetivo % 2 !== 0)) {
-    throw new Error(`El objetivo debe ser un número entero y par de páginas. Recibido ${objetivo}.`);
+    throw new Error(T.objetivoPar(objetivo));
   }
   const paginasDibujos = numImagenes * (conBlanco ? 2 : 1);
-  const paginasNecesarias = paginasDibujos + paginasDibujos % 2;
+  const paginasOcupadas = paginasDibujos + numPasatiempos;
+  const paginasNecesarias = paginasOcupadas + paginasOcupadas % 2;
   const totalPaginas = objetivo ?? paginasNecesarias;
   if (totalPaginas < paginasNecesarias) {
-    throw new Error(`El objetivo de ${objetivo} páginas es menor que las ${paginasNecesarias} necesarias.`);
+    throw new Error(T.objetivoCorto(objetivo, paginasNecesarias));
   }
-  const blancosFinales = totalPaginas - (conBlanco ? paginasDibujos - 1 : paginasDibujos);
+  const blancosFinales = totalPaginas - (conBlanco && !numPasatiempos ? paginasDibujos - 1 : paginasOcupadas);
   if (blancosFinales > 10) {
-    throw new Error(`Hay ${blancosFinales} páginas en blanco al final. KDP permite como máximo 10.`);
+    throw new Error(T.muchosBlancos(blancosFinales));
   }
   return Array.from({ length: totalPaginas }, (_, posicion) => {
+    if (posicion >= paginasDibujos && posicion < paginasOcupadas) {
+      return { tipo: 'pasatiempo', indice: posicion - paginasDibujos };
+    }
     if (posicion >= paginasDibujos || (conBlanco && posicion % 2 !== 0)) {
       return { tipo: 'blanco' };
     }
@@ -145,11 +156,11 @@ export function planPaginas(numImagenes, conBlanco, objetivo = null) {
 export function validarPaginas(tamano, papelId, paginas) {
   const rango = rangoPaginas(tamano, papelId);
   if (rango === null) {
-    return [`El papel ${papelId} no está disponible para el tamaño ${tamano.id}.`];
+    return [T.papelNoDisponible(T.papeles[papelId], T.tamano(tamano.ancho, tamano.alto))];
   }
   const [minimo, maximo] = rango;
   if (!(paginas >= minimo && paginas <= maximo)) {
-    return [`${paginas} páginas fuera del rango de ${minimo} a ${maximo} para ${papelId} en ${tamano.id}.`];
+    return [T.paginasFuera(paginas, minimo, maximo)];
   }
   return [];
 }

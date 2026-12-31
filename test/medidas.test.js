@@ -12,6 +12,7 @@ import {
   planPaginas,
   pulgadasAMm,
   pulgadasAPuntos,
+  recortar,
   validarPaginas,
 } from '../medidas.js';
 
@@ -126,6 +127,16 @@ test('plan de páginas con intercalado, paridad y relleno final', () => {
   assert.throws(() => planPaginas(50, true, 90), /90/);
 });
 
+test('los pasatiempos van seguidos detrás de los dibujos', () => {
+  const tipos = plan => plan.map(({ tipo, indice }) => `${tipo[0]}${indice ?? ''}`).join(' ');
+  assert.equal(tipos(planPaginas(2, true, null, 3)), 'd0 b d1 b p0 p1 p2 b');
+  assert.equal(tipos(planPaginas(3, false, null, 2)), 'd0 d1 d2 p0 p1 b');
+  assert.equal(tipos(planPaginas(0, true, null, 4)), 'p0 p1 p2 p3');
+  assert.equal(planPaginas(0, true, 34, 24).length, 34);
+  assert.throws(() => planPaginas(0, true, 36, 24), /12 páginas en blanco/);
+  assert.throws(() => planPaginas(0, true), /algún dibujo o pide algún pasatiempo/);
+});
+
 test('validación del rango de páginas y de la disponibilidad del papel', () => {
   const tamano = buscarTamano('8.5x11');
   assert.equal(validarPaginas(tamano, 'blanco', 20).length, 1);
@@ -137,4 +148,17 @@ test('validación del rango de páginas y de la disponibilidad del papel', () =>
 test('la tabla contiene 16 tamaños con identificadores únicos', () => {
   assert.equal(TAMANOS.length, 16);
   assert.equal(new Set(TAMANOS.map(({ id }) => id)).size, 16);
+});
+
+test('el trozo de imagen que llena una cara nunca se sale de la imagen', () => {
+  // Con 8,27 × 11,69 in y esta portada, el alto salía 3375,0000000000005 y Safari dejaba la cara en blanco.
+  for (const { ancho, alto } of TAMANOS) {
+    for (const imagen of [{ width: 2588, height: 3375 }, { width: 3000, height: 1000 }, { width: 1, height: 1 }]) {
+      const hueco = [Math.ceil((ancho + 0.125) * 300), Math.ceil((alto + 0.25) * 300)];
+      const [x, y, w, h] = recortar(imagen, ...hueco);
+      assert.ok(x >= 0 && y >= 0 && x + w <= imagen.width && y + h <= imagen.height, `${ancho} × ${alto}: ${[x, y, w, h]}`);
+      cerca(w / h, hueco[0] / hueco[1], 1e-9);
+      cerca(Math.max(w / imagen.width, h / imagen.height), 1);
+    }
+  }
 });

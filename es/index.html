@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pasatiempos y libros para imprimir</title>
+  <meta name="description" content="Imprime una sopa de letras o un sudoku fácil en letra grande, con su solución aparte, o prepara el interior y la portada de un libro para Amazon KDP. Gratis, sin cuenta y sin salir de tu navegador.">
+  <link rel="canonical" href="https://elraxy.github.io/maquetador-kdp/es/">
+  <link rel="alternate" hreflang="es" href="https://elraxy.github.io/maquetador-kdp/es/">
+  <link rel="alternate" hreflang="en" href="https://elraxy.github.io/maquetador-kdp/en/">
+  <link rel="alternate" hreflang="x-default" href="https://elraxy.github.io/maquetador-kdp/">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="../estilo.css">
+  <script type="module" src="../app.js"></script>
+  <script type="module" src="../casa.js"></script>
+</head>
+<body>
+  <header>
+    <nav class="idiomas" aria-label="Idioma">
+      <a href="../es/" lang="es" hreflang="es" aria-current="true"><abbr title="Español">ES</abbr></a>
+      <a href="../en/" lang="en" hreflang="en"><abbr title="English">EN</abbr></a>
+    </nav>
+    <h1><a href="#inicio">Pasatiempos y libros para imprimir</a></h1>
+    <nav class="partes" aria-label="Qué quieres hacer">
+      <a href="#casa">Hoja para casa</a>
+      <a href="#kdp">Libro para KDP</a>
+    </nav>
+    <p id="sinServidor" hidden>Has abierto el fichero con doble clic y así el navegador no carga el programa. Sigue los dos pasos del README.</p>
+    <script>document.getElementById('sinServidor').hidden = location.protocol !== 'file:';</script>
+  </header>
+
+  <main>
+    <section id="inicio" aria-label="Qué quieres hacer">
+      <a class="puerta dePapel" href="#casa">
+        <strong>Una hoja para casa</strong>
+        <span>Sopa de letras o sudoku fácil, en letra grande y con la solución aparte.</span>
+        <b>Hacer una hoja</b>
+        <img src="../portada/hoja-es.webp" width="900" height="1273" alt="">
+      </a>
+      <a class="puerta deLibro" href="#kdp">
+        <strong>Un libro para KDP</strong>
+        <span>De colorear o de pasatiempos, con las medidas de KDP, el servicio de Amazon para publicar tus libros.</span>
+        <b>Montar un libro</b>
+        <img src="../portada/libro-es.webp" width="989" height="1014" alt="">
+      </a>
+    </section>
+    <section id="casa" aria-labelledby="tituloCasa">
+      <form id="hoja">
+        <h2 id="tituloCasa">Una hoja para casa</h2>
+        <p>En letra grande y con la solución en otra hoja.</p>
+        <fieldset class="tipo">
+          <legend>Pasatiempo</legend>
+          <label><input type="radio" name="tipo" value="sopa" checked> Sopa de letras</label>
+          <label><input type="radio" name="tipo" value="sudoku"> Sudoku fácil</label>
+        </fieldset>
+        <label class="deSopa">Palabras
+          <select name="tema"></select>
+        </label>
+        <label class="deSopa propias">Mis palabras, una por línea
+          <textarea name="palabras" rows="6" aria-describedby="notasHoja"></textarea>
+        </label>
+        <div id="notasHoja" class="notas" aria-live="polite"></div>
+        <label>Papel
+          <select name="folio">
+            <option value="a4" selected>A4 (21 × 29,7 cm)</option>
+            <option value="carta">Carta (8,5 × 11 pulgadas)</option>
+          </select>
+        </label>
+        <div class="botones">
+          <button type="submit" class="principal">Imprimir</button>
+          <button type="button" id="guardarHoja">Guardar en PDF</button>
+        </div>
+        <p id="estadoHoja" role="status"></p>
+      </form>
+      <div class="mesa">
+        <div id="pila">
+          <div class="folio"><img id="folioHoja" src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" alt=""></div>
+          <div class="folio"><img id="folioSolucion" src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" alt=""></div>
+        </div>
+        <div class="botones">
+          <button type="button" id="otraHoja">Otra distinta</button>
+          <button type="button" id="verSolucion" aria-pressed="false">Ver la solución</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="kdp" aria-labelledby="tituloKdp">
+      <div class="entrada">
+        <h2 id="tituloKdp">Un libro para Amazon KDP</h2>
+        <p>Pon tus dibujos, añade pasatiempos si quieres y baja el interior y la portada en PDF, con las medidas que pide KDP, el servicio de Amazon para publicar tus libros.</p>
+        <div class="botones">
+          <button type="button" id="ejemplo">Probar con un libro de colorear</button>
+          <button type="button" id="ejemploPasatiempos">Probar con el interior de un cuaderno de pasatiempos</button>
+        </div>
+      </div>
+
+      <form id="libro" novalidate>
+        <fieldset>
+          <legend>Interior</legend>
+          <div class="campos">
+            <label>Dibujos (PNG o JPG, por orden de nombre)
+              <input type="file" name="dibujos" accept="image/png,image/jpeg" multiple>
+              <span class="fichero" aria-hidden="true"><b>Elegir archivos</b> <span></span></span>
+            </label>
+            <label class="casilla">
+              <input type="checkbox" name="blanco" checked>
+              Página en blanco detrás de cada dibujo
+            </label>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Pasatiempos en letra grande</legend>
+          <div class="campos">
+            <label>Sopas de letras
+              <input type="number" name="sopas" min="0" max="60" value="0">
+            </label>
+            <label>Sudokus fáciles
+              <input type="number" name="sudokus" min="0" max="60" value="0">
+            </label>
+            <label>Palabras de las sopas
+              <select name="tema">
+                <option value="todos">Un tema distinto en cada sopa</option>
+              </select>
+            </label>
+            <label>Número de serie
+              <input type="number" name="serie" min="1" max="999999" value="1" aria-describedby="ayudaPasatiempos">
+            </label>
+            <label class="ancho propias">Mis palabras, una por línea. Hasta doce en cada sopa
+              <textarea name="palabras" rows="6" aria-describedby="notasLibro"></textarea>
+            </label>
+            <div id="notasLibro" class="notas ancho" aria-live="polite"></div>
+            <p id="ayudaPasatiempos" class="ayuda ancho">Van detrás de los dibujos, con las soluciones al final y toda la letra a 18 puntos o más. Con el mismo número de serie salen siempre los mismos pasatiempos. Cámbialo para tener otros.</p>
+          </div>
+        </fieldset>
+
+        <fieldset class="formato">
+          <legend>Formato</legend>
+          <div class="campos">
+            <label>Tamaño de corte
+              <select name="tamano"></select>
+            </label>
+            <label>Papel
+              <select name="papel"></select>
+            </label>
+            <label>Número de páginas
+              <input type="number" name="paginas" min="24" max="828" step="2" aria-describedby="ayudaPaginas">
+            </label>
+            <p id="ayudaPaginas" class="ayuda ancho">El número de páginas se rellena solo al elegir dibujos o pasatiempos. Si pones más, se añaden páginas en blanco al final.</p>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Portada</legend>
+          <div class="campos">
+            <label>Imagen de portada
+              <input type="file" name="portada" accept="image/png,image/jpeg">
+              <span class="fichero" aria-hidden="true"><b>Elegir archivo</b> <span></span></span>
+            </label>
+            <label>Imagen de contraportada (opcional)
+              <input type="file" name="contra" accept="image/png,image/jpeg">
+              <span class="fichero" aria-hidden="true"><b>Elegir archivo</b> <span></span></span>
+            </label>
+            <label>Color de fondo de lomo y contraportada
+              <input type="color" name="fondo" value="#ffffff">
+            </label>
+            <label>Color del texto del lomo
+              <input type="color" name="tinta" value="#222222">
+            </label>
+            <label>Título (para el lomo)
+              <input name="titulo">
+            </label>
+            <label>Autor (para el lomo)
+              <input name="autor">
+            </label>
+          </div>
+        </fieldset>
+
+        <div class="acciones">
+          <button name="accion" value="interior">Generar interior</button>
+          <button name="accion" value="portada">Generar portada</button>
+          <button name="accion" value="ambos" class="principal">Generar los dos</button>
+        </div>
+      </form>
+
+      <section id="resultado" aria-live="polite">
+        <h2>Resultado</h2>
+        <p id="estado"></p>
+        <ul id="errores"></ul>
+        <ul id="avisos"></ul>
+        <table id="medidas" hidden>
+          <caption>Medidas calculadas</caption>
+          <tbody>
+            <tr><th scope="row">Qué elegir en KDP</th><td id="elegir"></td></tr>
+            <tr><th scope="row">Páginas</th><td id="total"></td></tr>
+            <tr><th scope="row">Margen interior</th><td id="margen"></td></tr>
+            <tr><th scope="row">Lomo</th><td id="lomo"></td></tr>
+            <tr><th scope="row">Portada completa</th><td id="cubierta"></td></tr>
+            <tr><th scope="row">Texto en el lomo</th><td id="textoLomo"></td></tr>
+            <tr><th scope="row">Resolución mínima de los dibujos</th><td id="ppp"></td></tr>
+          </tbody>
+        </table>
+        <a id="descargaInterior" href="#kdp" download="interior.pdf" hidden>Descargar interior (PDF)</a>
+        <a id="descargaPortada" href="#kdp" download="portada.pdf" hidden>Descargar portada (PDF)</a>
+        <figure hidden>
+          <img id="previaPortada" src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" alt="Previsualización de la portada con guías">
+          <figcaption>Portada. El rojo indica el corte, el azul los pliegues del lomo, la línea verde discontinua la zona segura de texto y el naranja el espacio para el código de barras. Las guías no se imprimen.</figcaption>
+        </figure>
+        <figure hidden>
+          <img id="previaInterior" src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" alt="Previsualización de las páginas 1 y 2 con guías">
+          <figcaption>Páginas 1 y 2. El rojo indica el corte y la línea verde discontinua la zona segura. Las guías no se imprimen.</figcaption>
+        </figure>
+      </section>
+    </section>
+  </main>
+
+  <footer>
+    <p>Gratis y sin cuenta. Lo que pones aquí no sale de tu dispositivo.</p>
+    <p>Medidas de los libros según la ayuda oficial de KDP, consultada el 22-12-2026. Revisa siempre el previsualizador de KDP antes de publicar. Proyecto independiente, sin relación con Amazon.</p>
+    <p><a href="https://github.com/ElRaxy/maquetador-kdp">Código en GitHub</a></p>
+  </footer>
+</body>
+</html>

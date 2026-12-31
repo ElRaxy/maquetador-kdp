@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Puzzles and books to print</title>
+  <meta name="description" content="Print a large print word search or an easy sudoku, with the answer on its own page, or make the interior and cover of an Amazon KDP book. Free, no account, and it all runs in your browser.">
+  <link rel="canonical" href="https://elraxy.github.io/maquetador-kdp/en/">
+  <link rel="alternate" hreflang="es" href="https://elraxy.github.io/maquetador-kdp/es/">
+  <link rel="alternate" hreflang="en" href="https://elraxy.github.io/maquetador-kdp/en/">
+  <link rel="alternate" hreflang="x-default" href="https://elraxy.github.io/maquetador-kdp/">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="../estilo.css">
+  <script type="module" src="../app.js"></script>
+  <script type="module" src="../casa.js"></script>
+</head>
+<body>
+  <header>
+    <nav class="idiomas" aria-label="Language">
+      <a href="../es/" lang="es" hreflang="es"><abbr title="Español">ES</abbr></a>
+      <a href="../en/" lang="en" hreflang="en" aria-current="true"><abbr title="English">EN</abbr></a>
+    </nav>
+    <h1><a href="#inicio">Puzzles and books to print</a></h1>
+    <nav class="partes" aria-label="What you want to make">
+      <a href="#casa">Puzzle for home</a>
+      <a href="#kdp">Book for KDP</a>
+    </nav>
+    <p id="sinServidor" hidden>You opened the file with a double click, and browsers do not load the program that way. Follow the two steps in the README.</p>
+    <script>document.getElementById('sinServidor').hidden = location.protocol !== 'file:';</script>
+  </header>
+
+  <main>
+    <section id="inicio" aria-label="What you want to make">
+      <a class="puerta dePapel" href="#casa">
+        <strong>A puzzle for home</strong>
+        <span>A word search or an easy sudoku, in large print and with the answer on its own page.</span>
+        <b>Make a puzzle</b>
+        <img src="../portada/hoja-en.webp" width="900" height="1165" alt="">
+      </a>
+      <a class="puerta deLibro" href="#kdp">
+        <strong>A book for KDP</strong>
+        <span>A coloring or puzzle book, sized for KDP, Amazon’s self-publishing service.</span>
+        <b>Make a book</b>
+        <img src="../portada/libro-en.webp" width="989" height="1014" alt="">
+      </a>
+    </section>
+    <section id="casa" aria-labelledby="tituloCasa">
+      <form id="hoja">
+        <h2 id="tituloCasa">A puzzle for home</h2>
+        <p>In large print, with the answer on its own page.</p>
+        <fieldset class="tipo">
+          <legend>Puzzle</legend>
+          <label><input type="radio" name="tipo" value="sopa" checked> Word search</label>
+          <label><input type="radio" name="tipo" value="sudoku"> Easy sudoku</label>
+        </fieldset>
+        <label class="deSopa">Words
+          <select name="tema"></select>
+        </label>
+        <label class="deSopa propias">My own words, one per line
+          <textarea name="palabras" rows="6" aria-describedby="notasHoja"></textarea>
+        </label>
+        <div id="notasHoja" class="notas" aria-live="polite"></div>
+        <label>Paper
+          <select name="folio">
+            <option value="a4">A4 (210 × 297 mm)</option>
+            <option value="carta" selected>US Letter (8.5 × 11 in)</option>
+          </select>
+        </label>
+        <div class="botones">
+          <button type="submit" class="principal">Print</button>
+          <button type="button" id="guardarHoja">Save as PDF</button>
+        </div>
+        <p id="estadoHoja" role="status"></p>
+      </form>
+      <div class="mesa">
+        <div id="pila">
+          <div class="folio"><img id="folioHoja" src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" alt=""></div>
+          <div class="folio"><img id="folioSolucion" src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" alt=""></div>
+        </div>
+        <div class="botones">
+          <button type="button" id="otraHoja">Another one</button>
+          <button type="button" id="verSolucion" aria-pressed="false">Show the answer</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="kdp" aria-labelledby="tituloKdp">
+      <div class="entrada">
+        <h2 id="tituloKdp">A book for Amazon KDP</h2>
+        <p>Add your drawings, puzzles or both, and download the interior and the cover as PDFs in the sizes required by KDP, Amazon’s self-publishing service.</p>
+        <div class="botones">
+          <button type="button" id="ejemplo">Try a sample coloring book</button>
+          <button type="button" id="ejemploPasatiempos">Try the interior of a sample puzzle book</button>
+        </div>
+      </div>
+
+      <form id="libro" novalidate>
+        <fieldset>
+          <legend>Interior</legend>
+          <div class="campos">
+            <label>Drawings (PNG or JPG, sorted by name)
+              <input type="file" name="dibujos" accept="image/png,image/jpeg" multiple>
+              <span class="fichero" aria-hidden="true"><b>Choose files</b> <span></span></span>
+            </label>
+            <label class="casilla">
+              <input type="checkbox" name="blanco" checked>
+              Blank page behind each drawing
+            </label>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Large print puzzles</legend>
+          <div class="campos">
+            <label>Word searches
+              <input type="number" name="sopas" min="0" max="60" value="0">
+            </label>
+            <label>Easy sudokus
+              <input type="number" name="sudokus" min="0" max="60" value="0">
+            </label>
+            <label>Word lists
+              <select name="tema">
+                <option value="todos">A different topic in each one</option>
+              </select>
+            </label>
+            <label>Puzzle set number
+              <input type="number" name="serie" min="1" max="999999" value="1" aria-describedby="ayudaPasatiempos">
+            </label>
+            <label class="ancho propias">My own words, one per line. Up to twelve in each word search
+              <textarea name="palabras" rows="6" aria-describedby="notasLibro"></textarea>
+            </label>
+            <div id="notasLibro" class="notas ancho" aria-live="polite"></div>
+            <p id="ayudaPasatiempos" class="ayuda ancho">They go after the drawings, with the answers at the end. All type is 18 points or larger. The same set number always gives the same puzzles. Change it to get new ones.</p>
+          </div>
+        </fieldset>
+
+        <fieldset class="formato">
+          <legend>Format</legend>
+          <div class="campos">
+            <label>Trim size
+              <select name="tamano"></select>
+            </label>
+            <label>Paper
+              <select name="papel"></select>
+            </label>
+            <label>Page count
+              <input type="number" name="paginas" min="24" max="828" step="2" aria-describedby="ayudaPaginas">
+            </label>
+            <p id="ayudaPaginas" class="ayuda ancho">The page count fills itself in when you add drawings or puzzles. If you type a higher one, blank pages are added at the end.</p>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Cover</legend>
+          <div class="campos">
+            <label>Front cover image
+              <input type="file" name="portada" accept="image/png,image/jpeg">
+              <span class="fichero" aria-hidden="true"><b>Choose file</b> <span></span></span>
+            </label>
+            <label>Back cover image (optional)
+              <input type="file" name="contra" accept="image/png,image/jpeg">
+              <span class="fichero" aria-hidden="true"><b>Choose file</b> <span></span></span>
+            </label>
+            <label>Spine and back cover color
+              <input type="color" name="fondo" value="#ffffff">
+            </label>
+            <label>Spine text color
+              <input type="color" name="tinta" value="#222222">
+            </label>
+            <label>Title (for the spine)
+              <input name="titulo">
+            </label>
+            <label>Author (for the spine)
+              <input name="autor">
+            </label>
+          </div>
+        </fieldset>
+
+        <div class="acciones">
+          <button name="accion" value="interior">Make interior</button>
+          <button name="accion" value="portada">Make cover</button>
+          <button name="accion" value="ambos" class="principal">Make both</button>
+        </div>
+      </form>
+
+      <section id="resultado" aria-live="polite">
+        <h2>Result</h2>
+        <p id="estado"></p>
+        <ul id="errores"></ul>
+        <ul id="avisos"></ul>
+        <table id="medidas" hidden>
+          <caption>Measurements</caption>
+          <tbody>
+            <tr><th scope="row">What to pick in KDP</th><td id="elegir"></td></tr>
+            <tr><th scope="row">Pages</th><td id="total"></td></tr>
+            <tr><th scope="row">Inside margin</th><td id="margen"></td></tr>
+            <tr><th scope="row">Spine</th><td id="lomo"></td></tr>
+            <tr><th scope="row">Full cover</th><td id="cubierta"></td></tr>
+            <tr><th scope="row">Spine text</th><td id="textoLomo"></td></tr>
+            <tr><th scope="row">Lowest drawing resolution</th><td id="ppp"></td></tr>
+          </tbody>
+        </table>
+        <a id="descargaInterior" href="#kdp" download="interior.pdf" hidden>Download interior (PDF)</a>
+        <a id="descargaPortada" href="#kdp" download="cover.pdf" hidden>Download cover (PDF)</a>
+        <figure hidden>
+          <img id="previaPortada" src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" alt="Cover preview with guides">
+          <figcaption>Cover. Red is the trim, blue the spine folds, the dashed green line the safe area for text and orange the space for the barcode. The guides do not print.</figcaption>
+        </figure>
+        <figure hidden>
+          <img id="previaInterior" src="data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" alt="Preview of pages 1 and 2 with guides">
+          <figcaption>Pages 1 and 2. Red is the trim and the dashed green line the safe area. The guides do not print.</figcaption>
+        </figure>
+      </section>
+    </section>
+  </main>
+
+  <footer>
+    <p>Free, no account. What you put in here never leaves your device.</p>
+    <p>Book measurements from KDP’s official help pages, checked on December 22, 2026. Always check KDP’s previewer before you publish. An independent project, not connected to Amazon.</p>
+    <p><a href="https://github.com/ElRaxy/maquetador-kdp">Code on GitHub</a></p>
+  </footer>
+</body>
+</html>

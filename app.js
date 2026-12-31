@@ -1,8 +1,13 @@
-import { PDFDocument } from './vendor/pdf-lib.esm.min.js';
 import {
-  SANGRADO, MARGEN_TAPA, PPP_MINIMO, PAPELES, TAMANOS, buscarTamano, buscarPapel, validarPaginas,
-  cajaSegura, colocarImagen, cubrirCara, planPaginas, medidasPortada, pulgadasAPuntos, pulgadasAMm,
+  SANGRADO, MARGEN_TAPA, PPP_MINIMO, PAPELES, TAMANOS, buscarTamano, validarPaginas,
+  cajaSegura, colocarImagen, cubrirCara, planPaginas, medidasPortada, pulgadasAPuntos, recortar,
 } from './medidas.js';
+import { crearCuaderno, medirEnLienzo, pintarHoja, repartirHojas } from './hojas.js';
+import { llevarAlOtroIdioma } from './memoria.js';
+import { crearPdf, esTransparente } from './pdf.js';
+import { explicarPalabras, pintarNotas, separarPalabras } from './palabras.js';
+import { TEMAS } from './temas.js';
+import { T, idioma } from './textos.js';
 
 const porId = id => document.getElementById(id);
 const libro = porId('libro');
@@ -11,8 +16,32 @@ const botones = libro.querySelectorAll('button');
 const estado = porId('estado');
 const errores = porId('errores');
 const avisos = porId('avisos');
-const px = v => Math.round(v * PPP_MINIMO);
-const decimal = (n, decimales) => n.toFixed(decimales).replace('.', ',');
+// Hacia arriba: redondeando, la portada podía quedarse en 299,99 ppp.
+const px = v => Math.ceil(v * PPP_MINIMO - 1e-6);
+const temas = TEMAS[idioma];
+
+// Cada enlace del menú enseña una de las dos partes de la página, y el CSS decide cuál se ve.
+function marcarVista() {
+  for (const enlace of document.querySelectorAll('.partes a')) {
+    const seVe = document.querySelector(`${enlace.hash} form`).getClientRects().length > 0;
+    if (seVe) enlace.setAttribute('aria-current', 'true');
+    else enlace.removeAttribute('aria-current');
+  }
+  // Al cambiar de idioma se sigue en la misma parte.
+  for (const enlace of document.querySelectorAll('.idiomas a')) enlace.hash = location.hash;
+}
+addEventListener('load', marcarVista);
+addEventListener('hashchange', marcarVista);
+
+for (const enlace of document.querySelectorAll('.idiomas a')) {
+  enlace.addEventListener('click', () => {
+    try {
+      localStorage.setItem('maquetador-kdp:idioma', enlace.lang);
+    } catch {
+      // Sin permiso para guardar, la próxima vez decidirá el idioma del navegador.
+    }
+  });
+}
 
 function opciones(select, lista, inicial) {
   for (const { id, nombre } of lista) {
@@ -20,16 +49,91 @@ function opciones(select, lista, inicial) {
   }
 }
 
-opciones(campos.tamano, TAMANOS, '8.5x11');
-opciones(campos.papel, PAPELES, 'blanco');
+opciones(campos.tamano, TAMANOS.map(({ id, ancho, alto }) => ({ id, nombre: T.tamano(ancho, alto) })), '8.5x11');
+opciones(campos.papel, PAPELES.map(({ id }) => ({ id, nombre: T.papeles[id] })), 'blanco');
+opciones(campos.tema, [...temas, { id: 'propias', nombre: T.misPalabras }]);
+llevarAlOtroIdioma(libro, ['sopas', 'sudokus', 'tema', 'serie', 'palabras', 'titulo', 'autor']);
+
+const medir = medirEnLienzo();
+let ultimoCuaderno = {};
+
+function listasDePalabras() {
+  const { value } = campos.tema;
+  if (value === 'todos') return temas;
+  if (value !== 'propias') return [temas.find(({ id }) => id === value)];
+  const palabras = separarPalabras(campos.palabras.value);
+  if (!palabras.length) throw new Error(T.sinPalabrasLibro);
+  // Trece palabras son dos listas de siete y seis, no una de doce y otra de una.
+  const cuantas = Math.ceil(palabras.length / 12);
+  return Array.from({ length: cuantas },
+    (_, i) => ({ nombre: T.sopa, palabras: palabras.filter((_, j) => j % cuantas === i) }));
+}
+
+function leerCuaderno() {
+  const sopas = campos.sopas.valueAsNumber || 0;
+  const sudokus = campos.sudokus.valueAsNumber || 0;
+  for (const campo of [campos.sopas, campos.sudokus, campos.serie]) {
+    if (!campo.checkValidity()) {
+      throw new Error(T.numeroEntre(campo.labels[0].firstChild.textContent.trim(), campo.min, campo.max));
+    }
+  }
+  if (!sopas && !sudokus) return null;
+  const pedido = { sopas, sudokus, listas: sopas ? listasDePalabras() : [], serie: campos.serie.value || '1' };
+  const clave = JSON.stringify(pedido);
+  if (ultimoCuaderno.clave !== clave) ultimoCuaderno = { clave, cuaderno: crearCuaderno(pedido) };
+  return ultimoCuaderno.cuaderno;
+}
+
+function contarFicheros() {
+  for (const campo of [campos.dibujos, campos.portada, campos.contra]) {
+    const { length, 0: primero } = campo.files;
+    campo.nextElementSibling.lastElementChild.textContent = length > 1 ? T.ficheros(length) : primero?.name ?? T.sinFichero;
+  }
+}
+contarFicheros();
+libro.addEventListener('change', contarFicheros);
 
 function contarPaginas() {
   const n = campos.dibujos.files.length;
-  if (n) campos.paginas.value = planPaginas(n, campos.blanco.checked).length;
+  try {
+    const cuaderno = leerCuaderno();
+    if (!n && !cuaderno) return;
+    const tamano = buscarTamano(campos.tamano.value);
+    let paginas = 0;
+    // El margen crece con las páginas, y con otro margen pueden cambiar las hojas de soluciones.
+    for (let vuelta = 0; vuelta < (cuaderno ? 3 : 1); vuelta++) {
+      const hojas = cuaderno ? repartirHojas(cuaderno, cajaSegura(tamano, Math.max(24, paginas), 1), medir) : [];
+      paginas = planPaginas(n, campos.blanco.checked, null, hojas.length).length;
+    }
+    campos.paginas.value = paginas;
+  } catch {
+    // El motivo sale al generar; mientras se escribe, no.
+  }
 }
 
-campos.dibujos.addEventListener('change', contarPaginas);
-campos.blanco.addEventListener('change', contarPaginas);
+for (const campo of ['dibujos', 'blanco', 'sopas', 'sudokus', 'tema', 'serie', 'palabras', 'tamano']) {
+  campos[campo].addEventListener('change', contarPaginas);
+}
+
+function explicarLasMias() {
+  const nodo = porId('notasLibro');
+  if (campos.tema.value !== 'propias' || !separarPalabras(campos.palabras.value).length) return nodo.replaceChildren();
+  pintarNotas(nodo, explicarPalabras(listasDePalabras().map(({ palabras }) => palabras)));
+}
+
+campos.tema.addEventListener('change', explicarLasMias);
+campos.palabras.addEventListener('input', explicarLasMias);
+contarPaginas();
+explicarLasMias();
+
+// Un PDF hecho con otras medidas podría acabar en KDP: al cambiar algo del libro, lo generado se retira.
+let cambios = 0;
+libro.addEventListener('input', () => {
+  cambios++;
+  if (porId('medidas').hidden) return;
+  limpiarResultado();
+  estado.textContent = T.caducado;
+});
 
 function anotar(lista, mensaje) {
   const li = document.createElement('li');
@@ -42,7 +146,7 @@ const mostrarError = mensaje => anotar(errores, mensaje);
 // El navegador entrega los ficheros en el orden en que se marcaron. Por nombre, el 2 va antes que el 10.
 function dibujosEnOrden() {
   return Array.from(campos.dibujos.files)
-    .sort((a, b) => a.name.localeCompare(b.name, 'es', { numeric: true }));
+    .sort((a, b) => a.name.localeCompare(b.name, T.locale, { numeric: true }));
 }
 
 function leerLibro(accion) {
@@ -53,50 +157,48 @@ function leerLibro(accion) {
   const portada = accion === 'interior' ? null : campos.portada.files[0];
   const contra = accion === 'interior' ? null : campos.contra.files[0];
   let plan;
+  let hojas = [];
 
   if (Number.isFinite(paginas)) {
     validarPaginas(tamano, papel, paginas).forEach(mostrarError);
     if (accion === 'portada' && paginas % 2 !== 0) {
-      mostrarError('El número de páginas debe ser entero y par.');
+      mostrarError(T.objetivoPar(paginas));
     }
-  } else {
-    mostrarError('Indica el número de páginas.');
+  } else if (accion === 'portada' || dibujos.length || campos.sopas.valueAsNumber || campos.sudokus.valueAsNumber) {
+    mostrarError(T.faltanPaginas);
   }
 
   if (accion !== 'portada') {
     try {
-      plan = planPaginas(dibujos.length, campos.blanco.checked, Number.isNaN(paginas) ? null : paginas);
+      const cuaderno = leerCuaderno();
+      // Sin un número de páginas que valga no se sabe el margen, y sin él no se pueden repartir las hojas.
+      if (cuaderno && errores.childElementCount) return null;
+      if (cuaderno) {
+        hojas = repartirHojas(cuaderno, cajaSegura(tamano, paginas, 1), medir);
+      }
+      plan = planPaginas(dibujos.length, campos.blanco.checked, Number.isNaN(paginas) ? null : paginas, hojas.length);
     } catch (error) {
       mostrarError(error.message);
     }
   }
   if (accion !== 'interior' && !portada) {
-    mostrarError('Selecciona una imagen de portada (frontal).');
+    mostrarError(T.faltaPortada);
   }
   for (const archivo of [...dibujos, portada, contra]) {
     if (archivo && !['image/png', 'image/jpeg'].includes(archivo.type)) {
-      mostrarError(`El archivo «${archivo.name}» debe ser PNG o JPG.`);
+      mostrarError(T.noEsImagen(archivo.name));
     }
   }
   if (errores.childElementCount) return null;
 
   return {
-    tamano, papel, paginas, dibujos, plan, portada, contra,
+    tamano, papel, paginas, dibujos, hojas, plan, portada, contra,
     m: medidasPortada(tamano, papel, paginas),
     titulo: campos.titulo.value.trim(),
     autor: campos.autor.value.trim(),
     fondo: campos.fondo.value,
     tinta: campos.tinta.value,
   };
-}
-
-async function crearPdf({ titulo, autor }, tipo) {
-  const pdf = await PDFDocument.create();
-  pdf.setTitle(titulo || tipo);
-  pdf.setAuthor(autor);
-  pdf.setCreator('Maquetador KDP');
-  pdf.setProducer('Maquetador KDP');
-  return pdf;
 }
 
 function lienzo(ancho, alto) {
@@ -107,8 +209,7 @@ function lienzo(ancho, alto) {
   // Si el lienzo pasa del máximo del navegador, algunos no avisan: se queda vacío y la portada saldría en blanco.
   ctx?.fillRect(ancho - 1, alto - 1, 1, 1);
   if (!ctx?.getImageData(ancho - 1, alto - 1, 1, 1).data[3]) {
-    throw new Error('Este navegador no puede con una imagen de '
-      + `${ancho} × ${alto} px. Ábrelo en un ordenador o elige un tamaño de libro más pequeño.`);
+    throw new Error(T.lienzoGrande(ancho, alto));
   }
   ctx.clearRect(ancho - 1, alto - 1, 1, 1);
   return ctx;
@@ -130,6 +231,20 @@ function guia(ctx, color, x, y, ancho, alto) {
   ctx.strokeRect(x, y, ancho, alto);
 }
 
+const aBlob = (canvas, ...formato) => new Promise(resolve => canvas.toBlob(resolve, ...formato));
+
+// KDP pide los dibujos sin transparencias.
+async function sobreBlanco(archivo) {
+  let ctx;
+  await conImagen(archivo, imagen => {
+    ctx = lienzo(imagen.width, imagen.height);
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, imagen.width, imagen.height);
+    ctx.drawImage(imagen, 0, 0);
+  });
+  return (await aBlob(ctx.canvas, 'image/png')).arrayBuffer();
+}
+
 const anchoPagina = 360;
 
 async function previsualizarPagina(ctx, tamano, numero, caja, archivo, dibujo) {
@@ -148,27 +263,31 @@ async function previsualizarPagina(ctx, tamano, numero, caja, archivo, dibujo) {
 }
 
 async function generarInterior(datos) {
-  const { tamano, dibujos, plan } = datos;
-  const pdf = await crearPdf(datos, 'Interior');
+  const { tamano, dibujos, hojas, plan } = datos;
+  const pdf = await crearPdf();
   const previa = lienzo(2 * anchoPagina, Math.round(anchoPagina * tamano.alto / tamano.ancho));
+  previa.imageSmoothingQuality = 'high';
   previa.fillStyle = '#fff';
   previa.fillRect(0, 0, previa.canvas.width, previa.canvas.height);
   const pequenos = [];
   let ppp = Infinity;
 
-  // Cada índice de dibujo aparece una sola vez en el plan.
+  // Cada índice aparece una sola vez en el plan.
   for (const [posicion, entrada] of plan.entries()) {
     const numero = posicion + 1;
     const pagina = pdf.addPage([pulgadasAPuntos(tamano.ancho), pulgadasAPuntos(tamano.alto)]);
     const caja = cajaSegura(tamano, plan.length, numero);
-    const archivo = dibujos[entrada.indice];
+    const archivo = entrada.tipo === 'pasatiempo' ? await pintarHoja(hojas[entrada.indice], caja) : dibujos[entrada.indice];
     let r;
-    if (entrada.tipo === 'dibujo') {
-      const bytes = await archivo.arrayBuffer();
+    if (archivo) {
+      let bytes = await archivo.arrayBuffer();
+      if (entrada.tipo === 'dibujo' && archivo.type === 'image/png' && esTransparente(bytes)) {
+        bytes = await sobreBlanco(archivo).catch(() => { throw new Error(T.imagenRota(archivo.name)); });
+      }
       const img = await (archivo.type === 'image/png' ? pdf.embedPng(bytes) : pdf.embedJpg(bytes))
-        .catch(() => { throw new Error(`«${archivo.name}» no es un PNG o JPG válido.`); });
+        .catch(() => { throw new Error(T.imagenRota(archivo.name)); });
       r = colocarImagen(caja, img.width, img.height);
-      ppp = Math.min(ppp, r.ppp);
+      if (entrada.tipo === 'dibujo') ppp = Math.min(ppp, r.ppp);
       if (r.llena < 0.8) pequenos.push(archivo.name);
       pagina.drawImage(img, {
         x: pulgadasAPuntos(r.x), y: pulgadasAPuntos(r.y),
@@ -182,9 +301,7 @@ async function generarInterior(datos) {
   }
   if (pequenos.length) {
     const hueco = cajaSegura(tamano, plan.length, 1);
-    const nombres = pequenos.slice(0, 3).join(', ') + (pequenos.length > 3 ? ` y ${pequenos.length - 3} más` : '');
-    anotar(avisos, `Con pocos píxeles, salen pequeños en la página: ${nombres}. `
-      + `Para llenarla a ${PPP_MINIMO} ppp hacen falta unos ${px(hueco.ancho)} × ${px(hueco.alto)} px.`);
+    anotar(avisos, T.pocosPixeles(pequenos.slice(0, 3), Math.max(0, pequenos.length - 3), px(hueco.ancho), px(hueco.alto)));
   }
   return { bytes: await pdf.save(), previa: previa.canvas.toDataURL('image/png'), ppp };
 }
@@ -194,9 +311,10 @@ function avisarCara(archivo, imagen, cara) {
   const recorte = Math.max(recorteX, recorteY);
   // Un píxel de redondeo no es un aviso.
   if (ppp > PPP_MINIMO - 0.5 && recorte < 2 / PPP_MINIMO) return;
-  anotar(avisos, `«${archivo.name}» mide ${imagen.width} × ${imagen.height} px, y esa cara con su sangrado pide `
-    + `${px(cara.ancho)} × ${px(cara.alto)}. Se ajusta hasta llenarla y queda a ${Math.floor(ppp)} ppp. `
-    + 'Mira en la previsualización que el corte no se lleve nada.');
+  anotar(avisos, T.caraAjustada({
+    nombre: archivo.name, ancho: imagen.width, alto: imagen.height,
+    anchoCara: px(cara.ancho), altoCara: px(cara.alto), ppp: Math.floor(ppp),
+  }));
 }
 
 function cubrir(ctx, imagen, rect) {
@@ -205,10 +323,7 @@ function cubrir(ctx, imagen, rect) {
   const y = px(rect.y);
   const ancho = px(rect.x + rect.ancho) - x;
   const alto = px(rect.y + rect.alto) - y;
-  const escala = Math.max(ancho / imagen.width, alto / imagen.height);
-  const w = ancho / escala;
-  const h = alto / escala;
-  ctx.drawImage(imagen, (imagen.width - w) / 2, (imagen.height - h) / 2, w, h, x, y, ancho, alto);
+  ctx.drawImage(imagen, ...recortar(imagen, ancho, alto), x, y, ancho, alto);
 }
 
 function rotularLomo(ctx, zona, texto, tinta) {
@@ -269,7 +384,7 @@ function previsualizarPortada(original, m, tamano) {
   ctx.fillStyle = '#e80';
   ctx.textAlign = 'center';
   ctx.font = 'bold 12px system-ui, sans-serif';
-  ctx.fillText('Código de barras (KDP)', (b.x + b.ancho / 2) * escala,
+  ctx.fillText(T.codigoBarras, (b.x + b.ancho / 2) * escala,
     (b.y + b.alto / 2) * escala, b.ancho * escala - 6);
   return ctx.canvas.toDataURL('image/png');
 }
@@ -294,9 +409,9 @@ async function generarPortada(datos) {
   const rotular = m.textoLomo && Boolean(texto);
   const rotulado = rotular && rotularLomo(ctx, m.zonaTextoLomo, texto, tinta);
 
-  const jpeg = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.95));
-  if (!jpeg) throw new Error('No se ha podido exportar la portada.');
-  const pdf = await crearPdf(datos, 'Portada');
+  const jpeg = await aBlob(canvas, 'image/jpeg', 0.95);
+  if (!jpeg) throw new Error(T.sinExportar);
+  const pdf = await crearPdf();
   const imagen = await pdf.embedJpg(await jpeg.arrayBuffer());
   const width = pulgadasAPuntos(m.ancho);
   const height = pulgadasAPuntos(m.alto);
@@ -310,17 +425,14 @@ async function generarPortada(datos) {
 }
 
 function mostrarMedidas({ tamano, papel, paginas, m }, interior, portada) {
-  const pulgadas = n => n.toLocaleString('es-ES', { maximumFractionDigits: 3 });
-  const mm = n => decimal(pulgadasAMm(n), 2);
-  const dimensiones = r => `${pulgadas(r.ancho)}\u00a0×\u00a0${pulgadas(r.alto)}\u00a0in`;
-  porId('elegir').textContent = `${buscarPapel(papel).nombre} · ${dimensiones(tamano)} · sin sangrado`;
+  porId('elegir').textContent = T.elegir(T.papeles[papel], T.medida(tamano.ancho, tamano.alto));
   porId('total').textContent = paginas;
-  porId('margen').textContent = `${pulgadas(cajaSegura(tamano, paginas, 1).x)} in`;
-  porId('lomo').textContent = `${pulgadas(m.lomo)} in (${mm(m.lomo)} mm)`;
-  porId('cubierta').textContent = `${dimensiones(m)} (${mm(m.ancho)} × ${mm(m.alto)} mm)`;
-  porId('textoLomo').textContent = portada?.noCabe ? 'No cabe a 7 pt: el lomo va liso'
-    : m.textoLomo ? 'Permitido (80 páginas o más)' : 'No (menos de 80 páginas)';
-  porId('ppp').textContent = interior ? `${Math.floor(interior.ppp + 1e-6)} ppp` : 'Sin interior';
+  porId('margen').textContent = T.pulgadasYMm(cajaSegura(tamano, paginas, 1).x);
+  porId('lomo').textContent = T.pulgadasYMm(m.lomo);
+  porId('cubierta').textContent = T.medidaYMm(m.ancho, m.alto);
+  porId('textoLomo').textContent = portada?.noCabe ? T.lomoNoCabe : m.textoLomo ? T.lomoSi : T.lomoNo;
+  porId('ppp').textContent = !interior ? T.sinInterior
+    : interior.ppp === Infinity ? T.sinDibujos : T.ppp(Math.floor(interior.ppp + 1e-6));
   porId('medidas').hidden = false;
 }
 
@@ -334,7 +446,7 @@ function limpiarResultado() {
     if (!enlace.hidden) {
       URL.revokeObjectURL(enlace.href);
       enlace.hidden = true;
-      enlace.href = '#resultado';
+      enlace.href = '#kdp';
     }
     porId('previa' + tipo).closest('figure').hidden = true;
   }
@@ -350,8 +462,8 @@ function publicar(tipo, resultado) {
 }
 
 async function ficheroDeEjemplo(ruta) {
-  const respuesta = await fetch(`ejemplo/${ruta}`);
-  if (!respuesta.ok) throw new Error(`falta ejemplo/${ruta}`);
+  const respuesta = await fetch(new URL(`ejemplo/${ruta}`, import.meta.url));
+  if (!respuesta.ok) throw new Error(T.faltaEjemplo(ruta));
   return new File([await respuesta.blob()], ruta.split('/').pop(), { type: 'image/png' });
 }
 
@@ -359,32 +471,49 @@ async function ponerFicheros(campo, rutas) {
   const lista = new DataTransfer();
   for (const fichero of await Promise.all(rutas.map(ficheroDeEjemplo))) lista.items.add(fichero);
   campos[campo].files = lista.files;
+  contarFicheros();
 }
 
 porId('ejemplo').addEventListener('click', async ({ currentTarget }) => {
   limpiarResultado();
-  estado.textContent = 'Cargando el libro de ejemplo…';
+  estado.textContent = T.cargandoEjemplo;
   currentTarget.disabled = true;
   try {
     await Promise.all([
       ponerFicheros('dibujos', Array.from({ length: 12 }, (_, i) => `dibujos/${String(i + 1).padStart(2, '0')}.png`)),
-      ponerFicheros('portada', ['portada.png']),
-      ponerFicheros('contra', ['contraportada.png']),
+      ponerFicheros('portada', [T.portadaEjemplo]),
+      ponerFicheros('contra', [T.contraEjemplo]),
     ]);
+    campos.sopas.value = 0;
+    campos.sudokus.value = 0;
     campos.blanco.checked = true;
     campos.tamano.value = '8.5x11';
     campos.papel.value = 'blanco';
     campos.fondo.value = '#fcf5e3';
-    campos.titulo.value = 'Mandalas sencillos';
-    campos.autor.value = 'Ejemplo';
+    campos.titulo.value = T.tituloEjemplo;
+    campos.autor.value = T.autorEjemplo;
     contarPaginas();
     libro.requestSubmit(libro.querySelector('[value="ambos"]'));
   } catch (error) {
     limpiarResultado();
-    mostrarError(`No se ha podido cargar el ejemplo: ${error.message}.`);
+    mostrarError(T.ejemploRoto(error.message));
   } finally {
     currentTarget.disabled = false;
   }
+});
+
+porId('ejemploPasatiempos').addEventListener('click', () => {
+  for (const campo of ['dibujos', 'portada', 'contra']) campos[campo].value = '';
+  contarFicheros();
+  campos.sopas.value = 10;
+  campos.sudokus.value = 8;
+  campos.tema.value = 'todos';
+  campos.tamano.value = idioma === 'es' ? '8.27x11.69' : '8.5x11';
+  campos.papel.value = 'blanco';
+  campos.titulo.value = T.tituloPasatiempos;
+  campos.autor.value = T.autorEjemplo;
+  contarPaginas();
+  libro.requestSubmit(libro.querySelector('[value="interior"]'));
 });
 
 libro.addEventListener('submit', async event => {
@@ -396,20 +525,25 @@ libro.addEventListener('submit', async event => {
     if (!datos) return;
 
     const inicio = performance.now();
-    estado.textContent = 'Generando…';
+    const pedido = cambios;
+    estado.textContent = T.generando;
     for (const boton of botones) boton.disabled = true;
 
     const interior = datos.plan ? await generarInterior(datos) : null;
     const portada = datos.portada ? await generarPortada(datos) : null;
+    if (pedido !== cambios) {
+      limpiarResultado();
+      estado.textContent = T.caducado;
+      return;
+    }
     mostrarMedidas(datos, interior, portada);
     if (interior) publicar('Interior', interior);
     if (portada) publicar('Portada', portada);
 
-    const mensaje = { interior: 'Interior generado', portada: 'Portada generada', ambos: 'Interior y portada generados' };
-    estado.textContent = `${mensaje[accion]} en ${decimal((performance.now() - inicio) / 1000, 1)} s.`;
+    estado.textContent = T.enSegundos(T.generado[accion], T.segundos((performance.now() - inicio) / 1000));
   } catch (error) {
     limpiarResultado();
-    mostrarError(`No se ha podido generar el PDF. ${error?.message || 'Error desconocido.'}`);
+    mostrarError(T.noGenerado(error?.message || T.errorDesconocido));
   } finally {
     for (const boton of botones) boton.disabled = false;
     porId('resultado').scrollIntoView();
